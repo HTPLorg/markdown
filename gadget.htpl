@@ -1,0 +1,276 @@
+<htpl>
+  <!-- markdown gadget 0.1.0 — Markdown to HTML converter, pure HTPL.
+       Public API:
+         md_to_html(md: string) -> string
+           Convert Markdown to HTML. Emitted shape (each block ends with
+           exactly one '\n'):
+             '# T'        -> '<h1>T</h1>\n'   ('## ' -> h2, '### ' -> h3;
+                                              '#### ' and deeper are paragraphs)
+             plain line   -> '<p>...</p>\n'   (one line = one paragraph)
+             '- item'     -> '<ul>\n<li>item</li>\n...\n</ul>\n' (consecutive
+                                              lines grouped into one list)
+             '1. item'    -> '<ol>\n<li>item</li>\n...\n</ol>\n' (same grouping)
+             '> text'     -> '<blockquote>\n<p>text</p>\n...\n</blockquote>\n'
+             fenced block  -> '<pre><code>...</code></pre>\n' (lines joined
+                                              with '\n', no trailing newline
+                                              inside; an unterminated fence
+                                              is closed at end of input)
+           Inline formatting (inside headings, paragraphs, list items and
+           blockquotes): '**x**' -> '<strong>x</strong>', '*x*' ->
+           '<em>x</em>', '`x`' -> '<code>x</code>', '[t](u)' ->
+           '<a href="u">t</a>'. Single-pass left-to-right scanner; no
+           nesting (markers inside an already-open span are literal text).
+           Text is HTML-escaped (& < >) BEFORE inline formatting, so a
+           literal '<b>' in the source is emitted as '&lt;b&gt;', never as
+           a tag. Fenced code content is escaped but never inline-formatted.
+           Link text is not further inline-formatted. A marker with no
+           closing partner is emitted literally.
+         md_escape(s: string) -> string
+           Escape '&', '<', '>' to '&amp;', '&lt;', '&gt;' (in that order).
+         md_inline(s: string) -> string
+           Apply the inline formatting above to an already-escaped string.
+         md_find(hay: string, needle: string, start: number) -> number
+           Index of needle at or after start, or -1 when absent.
+       Ownership note (SPEC §16): user-function arguments move, so this
+       gadget never passes a bare string variable it still needs to a user
+       function — it passes index/slice/call results, or a str_slice(s, 0)
+       copy. Builtins borrow, so they take bare variables freely. -->
+  <func name="md_find" params="hay: string, needle: string, start: number" returns="number">
+    <var name="i" value="start" />
+    <var name="m" value="len(needle)" />
+    <while cond="i + m <= len(hay)">
+      <if cond="str_slice(hay, i, i + m) == needle">
+        <return value="i" />
+      </if>
+      <assign name="i" value="i + 1" />
+    </while>
+    <return value="-1" />
+  </func>
+
+  <func name="md_escape" params="s: string" returns="string">
+    <var name="amp" value="chr(38) + 'amp;'" />
+    <var name="out" value="str_replace(s, chr(38), amp)" />
+    <assign name="out" value="str_replace(out, '<', chr(38) + 'lt;')" />
+    <assign name="out" value="str_replace(out, '>', chr(38) + 'gt;')" />
+    <return value="out" />
+  </func>
+
+  <func name="md_inline" params="s: string" returns="string">
+    <var name="q" value="chr(34)" />
+    <var name="out" value="''" />
+    <var name="i" value="0" />
+    <var name="n" value="len(s)" />
+    <var name="j" value="-1" />
+    <var name="k" value="-1" />
+    <var name="c" value="''" />
+    <while cond="i < n">
+      <assign name="c" value="str_slice(s, i, i + 1)" />
+      <if cond="c == '`'">
+        <assign name="j" value="md_find(str_slice(s, 0), '`', i + 1)" />
+        <if cond="j == -1">
+          <assign name="out" value="out + '`'" />
+          <assign name="i" value="i + 1" />
+        <else>
+          <assign name="out" value="out + '<code>' + str_slice(s, i + 1, j) + '</code>'" />
+          <assign name="i" value="j + 1" />
+        </else>
+        </if>
+      <elseif cond="c == '*'">
+        <if cond="str_slice(s, i, i + 2) == '**'">
+          <assign name="j" value="md_find(str_slice(s, 0), '**', i + 2)" />
+          <if cond="j == -1">
+            <assign name="out" value="out + '**'" />
+            <assign name="i" value="i + 2" />
+          <else>
+            <assign name="out" value="out + '<strong>' + str_slice(s, i + 2, j) + '</strong>'" />
+            <assign name="i" value="j + 2" />
+          </else>
+          </if>
+        <else>
+          <assign name="j" value="md_find(str_slice(s, 0), '*', i + 1)" />
+          <if cond="j == -1">
+            <assign name="out" value="out + '*'" />
+            <assign name="i" value="i + 1" />
+          <else>
+            <assign name="out" value="out + '<em>' + str_slice(s, i + 1, j) + '</em>'" />
+            <assign name="i" value="j + 1" />
+          </else>
+          </if>
+        </else>
+        </if>
+      </elseif>
+      <elseif cond="c == '['">
+        <assign name="j" value="md_find(str_slice(s, 0), ']', i + 1)" />
+        <if cond="j != -1">
+          <if cond="str_slice(s, j + 1, j + 2) == '('">
+            <assign name="k" value="md_find(str_slice(s, 0), ')', j + 2)" />
+            <if cond="k != -1">
+              <assign name="out" value="out + '<a href=' + q + str_slice(s, j + 2, k) + q + '>' + str_slice(s, i + 1, j) + '</a>'" />
+              <assign name="i" value="k + 1" />
+            <else>
+              <assign name="out" value="out + '['" />
+              <assign name="i" value="i + 1" />
+            </else>
+            </if>
+          <else>
+            <assign name="out" value="out + '['" />
+            <assign name="i" value="i + 1" />
+          </else>
+          </if>
+        <else>
+          <assign name="out" value="out + '['" />
+          <assign name="i" value="i + 1" />
+        </else>
+        </if>
+      </elseif>
+      <else>
+        <assign name="out" value="out + c" />
+        <assign name="i" value="i + 1" />
+      </else>
+      </if>
+    </while>
+    <return value="out" />
+  </func>
+
+  <func name="md_to_html" params="md: string" returns="string">
+    <var name="lines" value="str_lines(md)" />
+    <var name="out" value="''" />
+    <var name="in_ul" value="false" />
+    <var name="in_ol" value="false" />
+    <var name="in_quote" value="false" />
+    <var name="in_code" value="false" />
+    <var name="code" value="''" />
+    <var name="i" value="0" />
+    <var name="n" value="len(lines)" />
+    <var name="kind" value="'para'" />
+    <var name="dot" value="-1" />
+    <while cond="i < n">
+      <!-- classify this line -->
+      <assign name="kind" value="'para'" />
+      <if cond="in_code">
+        <if cond="str_starts_with(str_trim(lines[i]), '```')">
+          <assign name="kind" value="'fence'" />
+        <else>
+          <assign name="kind" value="'codeline'" />
+        </else>
+        </if>
+      <elseif cond="str_starts_with(str_trim(lines[i]), '```')">
+        <assign name="kind" value="'fence'" />
+      </elseif>
+      <elseif cond="str_trim(lines[i]) == ''">
+        <assign name="kind" value="'blank'" />
+      </elseif>
+      <elseif cond="str_starts_with(lines[i], '### ')">
+        <assign name="kind" value="'h3'" />
+      </elseif>
+      <elseif cond="str_starts_with(lines[i], '## ')">
+        <assign name="kind" value="'h2'" />
+      </elseif>
+      <elseif cond="str_starts_with(lines[i], '# ')">
+        <assign name="kind" value="'h1'" />
+      </elseif>
+      <elseif cond="str_starts_with(lines[i], '- ')">
+        <assign name="kind" value="'ul'" />
+      </elseif>
+      <elseif cond="regex_match(lines[i], '^[0-9]+[.] ')">
+        <assign name="kind" value="'ol'" />
+      </elseif>
+      <elseif cond="str_starts_with(lines[i], '> ')">
+        <assign name="kind" value="'quote'" />
+      </elseif>
+      </if>
+      <!-- close any list/quote this line does not continue -->
+      <if cond="kind != 'ul'">
+        <if cond="in_ul">
+          <assign name="out" value="out + '</ul>\n'" />
+          <assign name="in_ul" value="false" />
+        </if>
+      </if>
+      <if cond="kind != 'ol'">
+        <if cond="in_ol">
+          <assign name="out" value="out + '</ol>\n'" />
+          <assign name="in_ol" value="false" />
+        </if>
+      </if>
+      <if cond="kind != 'quote'">
+        <if cond="in_quote">
+          <assign name="out" value="out + '</blockquote>\n'" />
+          <assign name="in_quote" value="false" />
+        </if>
+      </if>
+      <!-- emit this line -->
+      <if cond="kind == 'fence'">
+        <if cond="in_code">
+          <assign name="out" value="out + '<pre><code>' + code + '</code></pre>\n'" />
+          <assign name="in_code" value="false" />
+          <assign name="code" value="''" />
+        <else>
+          <assign name="in_code" value="true" />
+          <assign name="code" value="''" />
+        </else>
+        </if>
+      <elseif cond="kind == 'codeline'">
+        <if cond="code == ''">
+          <assign name="code" value="md_escape(lines[i])" />
+        <else>
+          <assign name="code" value="code + '\n' + md_escape(lines[i])" />
+        </else>
+        </if>
+      </elseif>
+      <elseif cond="kind == 'blank'">
+        <!-- blank line: blocks already closed above; nothing to emit -->
+        <assign name="kind" value="str_slice(kind, 0)" />
+      </elseif>
+      <elseif cond="kind == 'h3'">
+        <assign name="out" value="out + '<h3>' + md_inline(md_escape(str_slice(lines[i], 4))) + '</h3>\n'" />
+      </elseif>
+      <elseif cond="kind == 'h2'">
+        <assign name="out" value="out + '<h2>' + md_inline(md_escape(str_slice(lines[i], 3))) + '</h2>\n'" />
+      </elseif>
+      <elseif cond="kind == 'h1'">
+        <assign name="out" value="out + '<h1>' + md_inline(md_escape(str_slice(lines[i], 2))) + '</h1>\n'" />
+      </elseif>
+      <elseif cond="kind == 'ul'">
+        <if cond="in_ul == false">
+          <assign name="out" value="out + '<ul>\n'" />
+          <assign name="in_ul" value="true" />
+        </if>
+        <assign name="out" value="out + '<li>' + md_inline(md_escape(str_slice(lines[i], 2))) + '</li>\n'" />
+      </elseif>
+      <elseif cond="kind == 'ol'">
+        <assign name="dot" value="md_find(lines[i], '. ', 0)" />
+        <if cond="in_ol == false">
+          <assign name="out" value="out + '<ol>\n'" />
+          <assign name="in_ol" value="true" />
+        </if>
+        <assign name="out" value="out + '<li>' + md_inline(md_escape(str_slice(lines[i], dot + 2))) + '</li>\n'" />
+      </elseif>
+      <elseif cond="kind == 'quote'">
+        <if cond="in_quote == false">
+          <assign name="out" value="out + '<blockquote>\n'" />
+          <assign name="in_quote" value="true" />
+        </if>
+        <assign name="out" value="out + '<p>' + md_inline(md_escape(str_slice(lines[i], 2))) + '</p>\n'" />
+      </elseif>
+      <else>
+        <assign name="out" value="out + '<p>' + md_inline(md_escape(lines[i])) + '</p>\n'" />
+      </else>
+      </if>
+      <assign name="i" value="i + 1" />
+    </while>
+    <!-- close anything still open at end of input -->
+    <if cond="in_ul">
+      <assign name="out" value="out + '</ul>\n'" />
+    </if>
+    <if cond="in_ol">
+      <assign name="out" value="out + '</ol>\n'" />
+    </if>
+    <if cond="in_quote">
+      <assign name="out" value="out + '</blockquote>\n'" />
+    </if>
+    <if cond="in_code">
+      <assign name="out" value="out + '<pre><code>' + code + '</code></pre>\n'" />
+    </if>
+    <return value="out" />
+  </func>
+</htpl>

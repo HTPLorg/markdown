@@ -1,0 +1,6 @@
+{
+  "description": "Markdown to HTML converter.",
+  "main": "gadget.htpl",
+  "name": "markdown",
+  "version": "0.1.0"
+}
