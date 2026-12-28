@@ -2,13 +2,13 @@
 
 Markdown to HTML converter.
 
-Official HTPL gadget. Version 0.1.0.
+Official HTPL gadget. Version 0.1.1.
 
 ## Install
 
 ```sh
 htpl pm install markdown
-htpl pm install markdown@0.1.0
+htpl pm install markdown@0.1.1
 ```
 
 ## Usage
@@ -26,7 +26,7 @@ htpl pm install markdown@0.1.0
 
 ## Notes from the source
 
-markdown gadget 0.1.0 — Markdown to HTML converter, pure HTPL.
+markdown gadget 0.1.1 - Markdown to HTML converter, pure HTPL.
       Public API:
         md_to_html(md: string) -> string
           Convert Markdown to HTML. Emitted shape (each block ends with
@@ -60,9 +60,9 @@ markdown gadget 0.1.0 — Markdown to HTML converter, pure HTPL.
           Index of needle at or after start, or -1 when absent.
       Ownership note (SPEC §16): user-function arguments move, so this
       gadget never passes a bare string variable it still needs to a user
-      function — it passes index/slice/call results, or a str_slice(s, 0)
+      function - it passes index/slice/call results, or a str_slice(s, 0)
       copy. Builtins borrow, so they take bare variables freely.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MITNC-1.0. See [LICENSE](LICENSE).
