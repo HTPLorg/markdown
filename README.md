@@ -58,7 +58,7 @@ markdown gadget 0.1.1 - Markdown to HTML converter, pure HTPL.
           Apply the inline formatting above to an already-escaped string.
         md_find(hay: string, needle: string, start: number) -> number
           Index of needle at or after start, or -1 when absent.
-      Ownership note (SPEC §16): user-function arguments move, so this
+      Ownership note: user-function arguments move, so this
       gadget never passes a bare string variable it still needs to a user
       function - it passes index/slice/call results, or a str_slice(s, 0)
       copy. Builtins borrow, so they take bare variables freely.
